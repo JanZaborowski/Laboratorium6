@@ -15,7 +15,13 @@ SECRET_KEY = 'django-insecure-^m)rls7@3blz=@1*so*bxfj%l9x9i3+i5*@(-hm9_o%f*z*wrp
 
 DEBUG = True
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['*', 'pi26jzaborowski.pythonanywhere.com']
+
+# [LAB 6 - CSRF] Zaufane domeny dla żądań POST (HTTPS na PythonAnywhere)
+CSRF_TRUSTED_ORIGINS = [
+    'https://pi26jzaborowski.pythonanywhere.com',
+    'http://pi26jzaborowski.pythonanywhere.com',
+]
 
 
 # Application definition
