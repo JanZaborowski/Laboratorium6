@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    // Elementy filtrowania i listy (Lab 5)
     const loadBtn = document.getElementById('loadDataBtn');
     const clearBtn = document.getElementById('clearBtn');
     const filterStatus = document.getElementById('filterStatus');
@@ -13,6 +14,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const resultsCount = document.getElementById('resultsCount');
     const activeApiUrl = document.getElementById('activeApiUrl');
     const rawApiLink = document.getElementById('rawApiLink');
+
+    // Liczniki w nagłówku (aktualizowane dynamicznie po dodaniu rekordu)
+    const totalCountEl = document.getElementById('totalCount');
+    const completedCountEl = document.getElementById('completedCount');
+    const readingCountEl = document.getElementById('readingCount');
+
+    // [LAB 6 - ZADANIE 1] Elementy formularza dodawania nowej manhwy
+    const manhwaForm = document.getElementById('manhwa-form');
+    const formMessage = document.getElementById('form-message');
+    const submitManhwaBtn = document.getElementById('submitManhwaBtn');
 
     function buildApiUrl() {
         const url = new URL('/api/manhwa/', window.location.origin);
@@ -44,6 +55,13 @@ document.addEventListener('DOMContentLoaded', () => {
         rawApiLink.textContent = `Endpoint JSON (${displayPath})`;
     }
 
+    // [LAB 6 - ZADANIE 5: BEZPIECZNY DOM]
+    // Komunikaty ustawiane są wyłącznie przez textContent (ochrona przed XSS).
+    function showFormMessage(text, type) {
+        formMessage.textContent = text;
+        formMessage.className = `form-message form-message-${type}`;
+    }
+
     async function loadManhwaData() {
         const apiUrl = buildApiUrl();
         updateUrlDisplay();
@@ -69,6 +87,17 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
             const items = data.items || [];
 
+            // Aktualizacja liczników w nagłówku bez przeładowania strony
+            if (typeof data.total_manhwa === 'number' && totalCountEl) {
+                totalCountEl.textContent = String(data.total_manhwa);
+            }
+            if (typeof data.completed_count === 'number' && completedCountEl) {
+                completedCountEl.textContent = String(data.completed_count);
+            }
+            if (typeof data.reading_count === 'number' && readingCountEl) {
+                readingCountEl.textContent = String(data.reading_count);
+            }
+
             if (items.length === 0) {
                 showEmptyState();
                 return;
@@ -84,6 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // [LAB 6 - BEZPIECZNY DOM] Tworzenie kart przez createElement + textContent (bez innerHTML)
     function renderManhwaCards(items) {
         manhwaContainer.replaceChildren();
 
@@ -190,6 +220,68 @@ document.addEventListener('DOMContentLoaded', () => {
         limitResults.value = 'all';
         updateUrlDisplay();
         loadManhwaData();
+    }
+
+    // =========================================================================
+    // [LAB 6 - ZADANIA 3, 4 i 5] OBSŁUGA FORMULARZA PRZEZ fetch() + JSON + CSRF
+    // =========================================================================
+    if (manhwaForm) {
+        manhwaForm.addEventListener('submit', async (event) => {
+            // [LAB 6 - ZADANIE 1 & 4] Zapobiegamy domyślnemu przeładowaniu strony
+            event.preventDefault();
+
+            // [LAB 6 - ZADANIE 4] Odczyt wartości z formularza do obiektu JS
+            const formData = new FormData(manhwaForm);
+            const data = Object.fromEntries(formData.entries());
+            // Checkbox nie występuje w FormData gdy jest odznaczony -> jawna wartość bool
+            data.is_completed = manhwaForm.querySelector('[name="is_completed"]').checked;
+            // Usuwamy pole tokenu CSRF z samego JSON-a (przekazujemy go w nagłówku HTTP)
+            delete data.csrfmiddlewaretoken;
+
+            // [LAB 6 - ZADANIE 3] Odczyt tokenu CSRF z ukrytego pola formularza
+            const csrfInput = manhwaForm.querySelector('[name="csrfmiddlewaretoken"]');
+            const csrfToken = csrfInput ? csrfInput.value : '';
+
+            submitManhwaBtn.disabled = true;
+            showFormMessage('Wysyłanie danych do serwera...', 'info');
+
+            try {
+                // [LAB 6 - ZADANIE 4] Asynchroniczne żądanie POST z JSON i nagłówkiem X-CSRFToken
+                const response = await fetch('/api/manhwa/dodaj/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                // Bezpieczne odczytanie odpowiedzi (np. przy 403 CSRF Django zwraca HTML, nie JSON)
+                const contentType = response.headers.get('content-type') || '';
+                let result = {};
+                if (contentType.includes('application/json')) {
+                    result = await response.json();
+                }
+
+                // [LAB 6 - ZADANIE 5] fetch() nie odrzuca Promise dla HTTP 400/403/500 -> sprawdzamy response.ok
+                if (!response.ok) {
+                    const errText = result.error || `Żądanie odrzucone przez serwer (HTTP ${response.status}).`;
+                    throw new Error(errText);
+                }
+
+                // Sukces: komunikat przez textContent, wyczyszczenie formularza i odświeżenie listy
+                showFormMessage(result.message || 'Rekord został pomyślnie dodany.', 'success');
+                manhwaForm.reset();
+
+                // Odświeżenie listy rekordów bez przeładowania całej strony
+                await loadManhwaData();
+            } catch (error) {
+                showFormMessage(`Błąd: ${error.message}`, 'error');
+            } finally {
+                submitManhwaBtn.disabled = false;
+            }
+        });
     }
 
     loadBtn.addEventListener('click', loadManhwaData);

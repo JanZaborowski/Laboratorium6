@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Katalog Manhw i Komiksów</title>
+    <title>Katalog Manhw i Komiksów – Laboratorium 6</title>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,24 +14,125 @@
     <div class="page-wrapper">
         <header class="hero-header">
             <div class="container">
-                <div class="badge-tag">Laboratorium 5</div>
+                <div class="badge-tag">Laboratorium 6 &bull; API POST + fetch()</div>
                 <h1 class="main-title">Kolekcja Manhw i Komiksów</h1>
                 <p class="subtitle">
-                    Katalog serii komiksowych z filtrowaniem i sortowaniem po stronie bazy danych (Django ORM).
+                    Katalog serii komiksowych z filtrowaniem ORM oraz asynchronicznym dodawaniem nowych rekordów przez API (JSON + CSRF) bez przeładowania strony.
                 </p>
                 <div class="author-pill">
-                    <span>Jan Zaborowski (nr albumu: <strong>31401</strong>, grupa 1)</span>
+                    <span>Jan Zaborowski (nr albumu: <strong>31401</strong>, grupa 1, II/III)</span>
                     <span class="sep">|</span>
-                    <span>Wszystkich pozycji: <strong>{{ total_manhwa }}</strong></span>
+                    <span>Wszystkich pozycji: <strong id="totalCount">{{ total_manhwa }}</strong></span>
                     <span class="sep">|</span>
-                    <span>Zakończone: <strong>{{ completed_count }}</strong></span>
+                    <span>Zakończone: <strong id="completedCount">{{ completed_count }}</strong></span>
                     <span class="sep">|</span>
-                    <span>W trakcie czytania: <strong>{{ reading_count }}</strong></span>
+                    <span>W trakcie czytania: <strong id="readingCount">{{ reading_count }}</strong></span>
                 </div>
             </div>
         </header>
 
         <main class="container main-content">
+            <!-- ============================================================== -->
+            <!-- [LAB 6 - ZADANIE 1] FORMULARZ DODAWANIA NOWEJ MANHWY (POST)    -->
+            <!-- - Pola z etykietami i atrybutami name zgodnymi z modelem       -->
+            <!-- - Brak pola ID (nadawane automatycznie przez bazę danych)      -->
+            <!-- - Token {% csrf_token %} odczytywany w JS do nagłówka CSRF     -->
+            <!-- - Miejsce na komunikaty (#form-message) bez przeładowania      -->
+            <!-- ============================================================== -->
+            <section class="controls-card add-form-card">
+                <div class="controls-header">
+                    <h2>Dodaj nową manhwę (API POST + fetch)</h2>
+                    <span class="api-badge">POST /api/manhwa/dodaj/</span>
+                </div>
+
+                <form id="manhwa-form" class="add-manhwa-form" novalidate>
+                    <!-- [LAB 6 - ZADANIE 3] Ukryte pole z tokenem CSRF generowane przez Django -->
+                    {% csrf_token %}
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="inputTitle">Tytuł manhwy *</label>
+                            <input type="text" id="inputTitle" name="title" class="form-control"
+                                   maxlength="200" placeholder="np. Omniscient Reader's Viewpoint" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputAuthor">Autor / Twórca *</label>
+                            <input type="text" id="inputAuthor" name="author" class="form-control"
+                                   maxlength="150" placeholder="np. Sing Shong" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputGenre">Gatunek *</label>
+                            <input type="text" id="inputGenre" name="genre" list="genreSuggestions" class="form-control"
+                                   maxlength="100" placeholder="np. Akcja, Fantasy, System..." required>
+                            <datalist id="genreSuggestions">
+                                <option value="Akcja">
+                                <option value="Fantasy">
+                                <option value="System">
+                                <option value="Murim">
+                                <option value="Sport">
+                            </datalist>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputPublisher">Wydawca / Platforma</label>
+                            <input type="text" id="inputPublisher" name="publisher" class="form-control"
+                                   maxlength="120" value="KakaoPage" placeholder="np. KakaoPage, Naver Webtoon">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputReadingStatus">Status czytania</label>
+                            <select id="inputReadingStatus" name="reading_status" class="form-control">
+                                {% for value, label in status_choices %}
+                                <option value="{{ value }}" {% if value == 'planowane' %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputChapters">Liczba rozdziałów</label>
+                            <input type="number" id="inputChapters" name="chapters_count" class="form-control"
+                                   min="1" max="10000" value="1">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="inputRating">Ocena (1–10)</label>
+                            <input type="number" id="inputRating" name="rating" class="form-control"
+                                   min="1" max="10" value="9">
+                        </div>
+
+                        <div class="form-group checkbox-group">
+                            <label class="checkbox-label" for="inputCompleted">
+                                <input type="checkbox" id="inputCompleted" name="is_completed">
+                                <span>Seria zakończona</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="inputDescription">Opis fabuły *</label>
+                        <textarea id="inputDescription" name="description" class="form-control form-textarea"
+                                  rows="3" placeholder="Krótki opis fabuły (min. 5 znaków)..." required></textarea>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label for="inputNotes">Dodatkowe notatki (opcjonalnie)</label>
+                        <input type="text" id="inputNotes" name="notes" class="form-control"
+                               placeholder="np. Świetna kreska, warto przeczytać">
+                    </div>
+
+                    <div class="add-form-footer">
+                        <button type="submit" id="submitManhwaBtn" class="btn btn-primary">
+                            <span>Dodaj</span>
+                        </button>
+                        <!-- [LAB 6 - ZADANIE 1 & 5] Miejsce na komunikat o powodzeniu lub błędzie -->
+                        <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Sekcja filtrowania i sortowania (Lab 5) -->
             <section class="controls-card">
                 <div class="controls-header">
                     <h2>Filtrowanie i sortowanie</h2>
@@ -135,7 +236,7 @@
 
         <footer class="footer">
             <div class="container footer-content">
-                <p>Programowanie internetowe - Laboratorium 5</p>
+                <p>Programowanie internetowe – Laboratorium 6 (Dodawanie danych przez API i fetch)</p>
                 <p class="copy">Akademia im. Jakuba z Paradyża w Gorzowie Wielkopolskim</p>
             </div>
         </footer>
