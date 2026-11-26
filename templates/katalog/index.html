@@ -32,13 +32,7 @@
         </header>
 
         <main class="container main-content">
-            <!-- ============================================================== -->
-            <!-- [LAB 6 - ZADANIE 1] FORMULARZ DODAWANIA NOWEJ MANHWY (POST)    -->
-            <!-- - Pola z etykietami i atrybutami name zgodnymi z modelem       -->
-            <!-- - Brak pola ID (nadawane automatycznie przez bazę danych)      -->
-            <!-- - Token {% csrf_token %} odczytywany w JS do nagłówka CSRF     -->
-            <!-- - Miejsce na komunikaty (#form-message) bez przeładowania      -->
-            <!-- ============================================================== -->
+            <!-- === PUNKT 1 (Zad. 1): Formularz HTML na stronie głównej (pola modelu z etykietami i name, bez ID) === -->
             <section class="controls-card add-form-card">
                 <div class="controls-header">
                     <h2>Dodaj nową manhwę (API POST + fetch)</h2>
@@ -46,7 +40,7 @@
                 </div>
 
                 <form id="manhwa-form" class="add-manhwa-form" novalidate>
-                    <!-- [LAB 6 - ZADANIE 3] Ukryte pole z tokenem CSRF generowane przez Django -->
+                    <!-- === PUNKT 6 (Zad. 3 – CSRF): Ukryte pole z tokenem CSRF (odczytywane w main.js) === -->
                     {% csrf_token %}
 
                     <div class="form-grid">
@@ -122,17 +116,16 @@
                                placeholder="np. Świetna kreska, warto przeczytać">
                     </div>
 
+                    <!-- === PUNKT 1 (Zad. 1): Przycisk „Dodaj” oraz miejsce na komunikat (#form-message) === -->
                     <div class="add-form-footer">
                         <button type="submit" id="submitManhwaBtn" class="btn btn-primary">
                             <span>Dodaj</span>
                         </button>
-                        <!-- [LAB 6 - ZADANIE 1 & 5] Miejsce na komunikat o powodzeniu lub błędzie -->
                         <p id="form-message" class="form-message" role="status" aria-live="polite"></p>
                     </div>
                 </form>
             </section>
 
-            <!-- Sekcja filtrowania i sortowania (Lab 5) -->
             <section class="controls-card">
                 <div class="controls-header">
                     <h2>Filtrowanie i sortowanie</h2>

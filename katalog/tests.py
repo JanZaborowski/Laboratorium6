@@ -73,9 +73,7 @@ class ManhwaModelAndOrmTests(TestCase):
         self.assertEqual(data['item']['title'], "Tower of God")
 
 
-# ==============================================================================
-# [LAB 6 - ZADANIE 6] TESTY AUTOMATYCZNE ENDPOINTU POST API I OCHRONY CSRF
-# ==============================================================================
+# === PUNKT 7 (Testy): Automatyczne testy 4 wymaganych przypadków ===
 class ManhwaApiPostTests(TestCase):
     def setUp(self):
         self.create_url = reverse('katalog:api_manhwa_create')
@@ -91,8 +89,8 @@ class ManhwaApiPostTests(TestCase):
             is_completed=True,
         )
 
+    # === PUNKT 7A: Poprawne dane -> rekord zapisany w bazie (HTTP 201) ===
     def test_1_valid_post_creates_record(self):
-        """Przypadek 1: Poprawne dane JSON -> rekord zostaje zapisany (HTTP 201)."""
         payload = {
             "title": "Omniscient Reader's Viewpoint",
             "author": "Sing Shong",
@@ -116,8 +114,8 @@ class ManhwaApiPostTests(TestCase):
         self.assertEqual(data["item"]["title"], "Omniscient Reader's Viewpoint")
         self.assertTrue(Manhwa.objects.filter(title="Omniscient Reader's Viewpoint").exists())
 
+    # === PUNKT 7B: Brak wymaganego pola -> błąd walidacji backendu (HTTP 400) ===
     def test_2_missing_required_field_returns_400(self):
-        """Przypadek 2: Brak wymaganego pola (tytuł) -> błąd walidacji backendu (HTTP 400)."""
         payload = {
             "title": "   ",
             "author": "Sing Shong",
@@ -134,8 +132,8 @@ class ManhwaApiPostTests(TestCase):
         self.assertFalse(data["ok"])
         self.assertIn("Tytuł", data["error"])
 
+    # === PUNKT 7C: Niepoprawny JSON oraz błędne dane -> komunikat o błędzie (HTTP 400) ===
     def test_3_invalid_json_returns_400(self):
-        """Przypadek 3a: Niepoprawny JSON -> błąd dekodowania (HTTP 400)."""
         response = self.client.post(
             self.create_url,
             data="{niepoprawny json",
@@ -147,7 +145,6 @@ class ManhwaApiPostTests(TestCase):
         self.assertIn("JSON", data["error"])
 
     def test_3b_invalid_rating_and_duplicate_title_return_400(self):
-        """Przypadek 3b: Błędny zakres oceny oraz duplikat tytułu -> HTTP 400."""
         bad_rating = {
             "title": "Nowa seria testowa",
             "author": "Autor Testowy",
@@ -178,8 +175,8 @@ class ManhwaApiPostTests(TestCase):
         self.assertEqual(res_dup.status_code, 400)
         self.assertFalse(res_dup.json()["ok"])
 
+    # === PUNKT 7D: Brak lub błędny token CSRF -> Django odrzuca żądanie (HTTP 403) ===
     def test_4_missing_or_invalid_csrf_rejected_with_403(self):
-        """Przypadek 4: Brak lub błędny token CSRF -> Django odrzuca żądanie (HTTP 403)."""
         csrf_client = Client(enforce_csrf_checks=True)
         payload = {
             "title": "Próba bez CSRF",
@@ -187,7 +184,6 @@ class ManhwaApiPostTests(TestCase):
             "genre": "Akcja",
             "description": "To żądanie powinno zostać odrzucone przez CSRF.",
         }
-        # Brak tokenu CSRF
         res_no_csrf = csrf_client.post(
             self.create_url,
             data=json.dumps(payload),
@@ -195,7 +191,6 @@ class ManhwaApiPostTests(TestCase):
         )
         self.assertEqual(res_no_csrf.status_code, 403)
 
-        # Błędny token CSRF w nagłówku X-CSRFToken
         res_bad_csrf = csrf_client.post(
             self.create_url,
             data=json.dumps(payload),
@@ -206,6 +201,5 @@ class ManhwaApiPostTests(TestCase):
         self.assertFalse(Manhwa.objects.filter(title="Próba bez CSRF").exists())
 
     def test_get_method_not_allowed_405(self):
-        """Weryfikacja dekoratora @require_POST: metoda GET zwraca HTTP 405."""
         response = self.client.get(self.create_url)
         self.assertEqual(response.status_code, 405)

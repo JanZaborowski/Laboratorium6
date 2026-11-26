@@ -17,7 +17,7 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['*', 'pi26jzaborowski.pythonanywhere.com']
 
-# [LAB 6 - CSRF] Zaufane domeny dla żądań POST (HTTPS na PythonAnywhere)
+# === PUNKT 6 (Zad. 3 – CSRF): Zaufana domena HTTPS na PythonAnywhere ===
 CSRF_TRUSTED_ORIGINS = [
     'https://pi26jzaborowski.pythonanywhere.com',
     'http://pi26jzaborowski.pythonanywhere.com',
